@@ -39,7 +39,7 @@ cd frontend
 npm run generate    # regenerate the API client (backend must be running)
 npm run format      # Prettier
 npm run check       # type checking
-npm run test        # tests (also test:unit / test:e2e)
+npm run test        # tests (test:unit for watch mode)
 npm run dev         # dev server (hot reload)
 ```
 
