@@ -465,14 +465,17 @@ import { listProjects } from '$lib/api/gen/projects';
 import { KEYS } from '$lib/invalidation-keys';
 import type { PageLoad } from './$types';
 
-export const load: PageLoad = async ({ depends }) => {
+export const load: PageLoad = async ({ fetch, depends }) => {
 	// Claims the scope that invalidate(KEYS.projects) matches.
 	depends(KEYS.projects);
 
+	// { fetch } passes SvelteKit's fetch to the API client. Do this for every
+	// API call inside a load function.
+	//
 	// No await: the page receives a promise and renders a skeleton while it
 	// resolves. Errors land in the {:catch} branch of the {#await} block.
 	return {
-		projects: listProjects().then((projects) => projects ?? [])
+		projects: listProjects({ fetch }).then((projects) => projects ?? [])
 	};
 };
 ```

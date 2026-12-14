@@ -242,11 +242,13 @@ There are two flavours, and one exception.
 **Streamed** means the load returns a promise it never awaited:
 
 ```ts
-export const load: PageLoad = async ({ depends }) => {
+export const load: PageLoad = async ({ fetch, depends }) => {
 	depends(KEYS.notes);
-	return { notes: listNotes() }; // note: no await
+	return { notes: listNotes({ fetch }) }; // note: no await
 };
 ```
+
+`{ fetch }` hands the API client the `fetch` SvelteKit passes into the load. Do this for every API call inside a load function. Leaving it out still works, but SvelteKit prints a `window.fetch` warning in the dev console. Outside load functions (components, stores) call the client with no `fetch`.
 
 The page unwraps it with `{#await}`, which puts the loading, loaded and failed states in one place. You do not write a `loading` flag:
 
@@ -283,7 +285,7 @@ Every scope in the app is named in `lib/invalidation-keys.ts`. They live in one 
 
 ??? note "Why `depends()` is needed at all"
 
-    SvelteKit can track fetches for you, but only when they go through the `fetch` it passes into the load function. Our Orval client uses its own, so each load names its scope explicitly with `depends()` and mutations invalidate it by that name.
+    SvelteKit tracks the requests a load makes with its `fetch`, but it tracks them by URL. We refresh by name instead (`invalidate(KEYS.notes)`), so that one name can cover every load that shows notes. A name is not something SvelteKit can work out from a URL, so each load claims its scope explicitly with `depends()`.
 
 **Why not `onMount`?** It only runs after the component mounts, so navigation completes, the page renders empty, and *then* the request starts. You also hand-roll `loading` and `error` flags, re-fetching when a route parameter changes, and cancelling requests that a newer one has superseded. Load functions do all of that for you.
 
