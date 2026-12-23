@@ -425,7 +425,7 @@ Unauthorized access to /admin
 ```python
 @router.get("/admin/users")
 async def list_users(
-    current_user: CurrentUser = Depends(min_role_required(Role.SYSTEM_ADMIN))
+    current_user: SystemAdminUser,
 ):
     # Ensure dependency is applied
 ```

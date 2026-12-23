@@ -158,12 +158,15 @@ project_repo = providers.Singleton(ProjectRepo, db_config=db_config)
 project_service = providers.Singleton(ProjectService, project_repo=project_repo)
 ```
 
-Then use them anywhere:
+Then give each service a short name in `app/api/deps.py` and ask for it by type in any route:
 
 ```python
-async def create_project(
-    project_service: ProjectService = Depends()  # Injected automatically
-):
+# app/api/deps.py
+ProjectServiceDep = Annotated[ProjectService, Depends(Provide[Container.project_service])]
+
+# a route
+@inject
+async def create_project(project_service: ProjectServiceDep):
     ...
 ```
 
@@ -329,7 +332,7 @@ See [Authentication](../features/authentication.md) and [Security](../features/s
 ```python
 @router.get("/admin/users")
 async def list_users(
-    current_user: CurrentUser = Depends(min_role_required(Role.SYSTEM_ADMIN))
+    current_user: SystemAdminUser,
 ):
     # Only sys_admins can reach this
 ```
@@ -420,7 +423,7 @@ async def get_user(self, user_id: int):
 
 ```python
 @router.get("/{user_id}")
-async def get_user_route(user_id: int, user_service: UserService = Depends()):
+async def get_user_route(user_id: int, user_service: UserServiceDep):
     # No try/catch needed - middleware handles it
     return await user_service.get_user(user_id)
 ```

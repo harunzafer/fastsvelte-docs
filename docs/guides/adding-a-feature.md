@@ -212,19 +212,15 @@ class ProjectService:
 
 ## 5. Add the routes
 
-Create `backend/app/api/route/project_route.py`:
+Create `backend/app/api/route/project_route.py`. Each route declares who may call it and what it needs by type: `user: MemberUser` lets in members and every role above them, and `ProjectServiceDep` is the service, which you register in step 6:
 
 ```python
-from dependency_injector.wiring import Provide, inject
-from fastapi import APIRouter, Depends
+from dependency_injector.wiring import inject
+from fastapi import APIRouter
 
-from app.api.middleware.auth_handler import min_role_required
-from app.config.container import Container
+from app.api.deps import MemberUser, ProjectServiceDep, ReadonlyUser
 from app.exception.common_exception import ResourceNotFound
 from app.model.project_model import CreateProjectRequest, ProjectResponse, UpdateProjectRequest
-from app.model.role_model import Role
-from app.model.user_model import CurrentUser
-from app.service.project_service import ProjectService
 
 router = APIRouter()
 
@@ -233,8 +229,8 @@ router = APIRouter()
 @inject
 async def create_project(
     data: CreateProjectRequest,
-    user: CurrentUser = Depends(min_role_required(Role.MEMBER)),
-    project_service: ProjectService = Depends(Provide[Container.project_service]),
+    user: MemberUser,
+    project_service: ProjectServiceDep,
 ):
     project = await project_service.create_project(user.organization_id, user.id, data)
     return ProjectResponse.model_validate(project.model_dump())
@@ -243,8 +239,8 @@ async def create_project(
 @router.get("", response_model=list[ProjectResponse], operation_id="listProjects")
 @inject
 async def list_projects(
-    user: CurrentUser = Depends(min_role_required(Role.READONLY)),
-    project_service: ProjectService = Depends(Provide[Container.project_service]),
+    user: ReadonlyUser,
+    project_service: ProjectServiceDep,
 ):
     projects = await project_service.list_projects(user.organization_id)
     return [ProjectResponse.model_validate(p.model_dump()) for p in projects]
@@ -254,8 +250,8 @@ async def list_projects(
 @inject
 async def get_project(
     project_id: int,
-    user: CurrentUser = Depends(min_role_required(Role.READONLY)),
-    project_service: ProjectService = Depends(Provide[Container.project_service]),
+    user: ReadonlyUser,
+    project_service: ProjectServiceDep,
 ):
     project = await project_service.get_project(project_id, user.organization_id)
     if not project:
@@ -268,8 +264,8 @@ async def get_project(
 async def update_project(
     project_id: int,
     data: UpdateProjectRequest,
-    user: CurrentUser = Depends(min_role_required(Role.MEMBER)),
-    project_service: ProjectService = Depends(Provide[Container.project_service]),
+    user: MemberUser,
+    project_service: ProjectServiceDep,
 ):
     project = await project_service.update_project(project_id, user.organization_id, data)
     if not project:
@@ -281,8 +277,8 @@ async def update_project(
 @inject
 async def delete_project(
     project_id: int,
-    user: CurrentUser = Depends(min_role_required(Role.MEMBER)),
-    project_service: ProjectService = Depends(Provide[Container.project_service]),
+    user: MemberUser,
+    project_service: ProjectServiceDep,
 ):
     project = await project_service.get_project(project_id, user.organization_id)
     if not project:
@@ -292,7 +288,7 @@ async def delete_project(
 
 Three conventions to notice, all copied from the shipped `note_route.py`:
 
-- **Reads take `Role.READONLY`, writes take `Role.MEMBER`.** A read-only user can browse but not change anything.
+- **Reads take `ReadonlyUser`, writes take `MemberUser`.** A read-only user can browse but not change anything. The aliases live in `backend/app/api/deps.py`.
 - **`operation_id` becomes the TypeScript function name** when the API client is generated (`listProjects()` in the frontend). See [Type-Safe API Client](orval.md).
 - **Missing rows raise `ResourceNotFound`**, which the exception middleware turns into a clean 404. Services and repositories never touch HTTP status codes.
 
@@ -331,6 +327,14 @@ Add the route module to the `wiring_config` list in the same file:
             "app.api.route.project_route",
         ]
     )
+```
+
+Last, give the service the name your routes ask for. In `backend/app/api/deps.py`, next to the other service aliases:
+
+```python
+from app.service.project_service import ProjectService
+
+ProjectServiceDep = Annotated[ProjectService, Depends(Provide[Container.project_service])]
 ```
 
 !!! warning "Skipping the wiring entry breaks the routes at runtime"
