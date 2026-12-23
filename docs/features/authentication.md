@@ -26,9 +26,16 @@ On login the backend creates a server-side session and sets a cookie (`backend/a
 - **`HttpOnly`**: always, so JavaScript can't read the token.
 - **`Secure`**: on in `beta`/`prod`, off in `dev`.
 - **`SameSite`**: `strict` in `beta`/`prod`, `lax` in `dev`.
-- **Max age**: `FS_SESSION_COOKIE_MAX_AGE` (default 24h).
+- **Lifetime**: `FS_SESSION_COOKIE_MAX_AGE_SECONDS` (default `86400`, 24 hours). It slides, see below.
 
 `POST /auth/logout` invalidates the session server-side and clears the cookie. Expired sessions are pruned by the cron job (`/cron`, gated by `FS_CRON_SECRET`; retention `FS_CRON_SESSION_RETENTION_DAYS`, default 7 days).
+
+### Staying logged in
+
+Sessions **slide**. When a session has less than `FS_SESSION_REFRESH_THRESHOLD_SECONDS` left (default `43200`, 12 hours), the next request extends it to the full lifetime and sends the browser a fresh cookie (`backend/app/service/auth_service.py`). So a user who keeps using the app stays logged in, and an idle session ends 12 to 24 hours after its last request.
+
+!!! note
+    The threshold doesn't follow the lifetime. If you change `FS_SESSION_COOKIE_MAX_AGE_SECONDS`, set `FS_SESSION_REFRESH_THRESHOLD_SECONDS` too, usually to half of it.
 
 ## Email & password
 
@@ -73,7 +80,8 @@ FS_JWT_SECRET_KEY="your-jwt-secret-key"
 
 # Sessions
 FS_SESSION_COOKIE_NAME="session_id"
-FS_SESSION_COOKIE_MAX_AGE=86400
+FS_SESSION_COOKIE_MAX_AGE_SECONDS=86400
+FS_SESSION_REFRESH_THRESHOLD_SECONDS=43200
 
 # Session-cleanup cron
 FS_CRON_SECRET="your-secure-cron-secret"
