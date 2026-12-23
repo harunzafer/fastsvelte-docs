@@ -21,7 +21,7 @@ Create a **Managed PostgreSQL** database (Databases → Create) and copy its con
     - `FS_DB_URL`: the managed database connection string
     - `FS_ENVIRONMENT=prod`, `FS_BASE_API_URL=https://api.yourdomain.com`, `FS_BASE_WEB_URL=https://app.yourdomain.com`
     - `FS_JWT_SECRET_KEY`, `FS_CRON_SECRET`, plus Stripe/email keys
-3. Run migrations against the managed DB: `./sqitch.sh prod deploy` (from a console or your machine, with the prod `FS_DB_URL`).
+3. Run migrations against the managed DB, from a console or your machine: set `DATABASE_URL_PROD` in `backend/db/.env` to the same connection string as the API's `FS_DB_URL`, then run `./sqitch.sh prod deploy`.
 4. Add the domain `api.yourdomain.com` to the service.
 
 ## 3. App + landing (static sites)

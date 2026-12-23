@@ -29,7 +29,7 @@ A best-of-breed split: the **API on Fly.io** (global containers), **PostgreSQL o
       FS_JWT_SECRET_KEY=... FS_CRON_SECRET=...
     ```
 
-3. `fly deploy`, then run migrations against Neon: `./sqitch.sh prod deploy` (prod target = `FS_DB_URL`).
+3. `fly deploy`, then run migrations against Neon: set `DATABASE_URL_PROD` in `backend/db/.env` to the Neon connection string (the same value as `FS_DB_URL`), then run `./sqitch.sh prod deploy`.
 4. Add the domain: `fly certs add api.yourdomain.com`, then point DNS at Fly.
 
 ## 3. App + landing: Vercel
