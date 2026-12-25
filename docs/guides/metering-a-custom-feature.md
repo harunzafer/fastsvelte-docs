@@ -23,11 +23,11 @@ class PlanFeatures(BaseModel):
     max_projects: int = Field(
         default=0,
         title="Max Projects",
-        json_schema_extra={"kind": "quota", "allows_unlimited": True},
+        json_schema_extra={"kind": "total", "allows_unlimited": True},
     )
 ```
 
-The field is the whole declaration. The **default** is what an organization gets when a plan's JSON omits the key, so 0 keeps the feature blocked until you set a limit. `title` is the label the admin form and the billing page display, and `kind: "quota"` gives the feature a used/limit row with a meter on the billing page. `test_plan_features.py` pins `FeatureKey` to the model's fields, so forgetting one half fails the test run.
+The field is the whole declaration. The **default** is what an organization gets when a plan's JSON omits the key, so 0 keeps the feature blocked until you set a limit. `title` is the label the admin form and the billing page display. `kind: "total"` counts how many projects an organization has; use `"quota"` instead for an allowance per billing month (see the [kinds table](../features/plans-and-usage.md#how-it-works)). Both give the feature a used/limit row on the billing page. `test_plan_features.py` pins `FeatureKey` to the model's fields, so forgetting one half fails the test run.
 
 !!! info
     The frontends read this declaration from `GET /plan/feature-schema` and the effective values with usage from `GET /usage/features`. That is why the billing page row and the admin form warnings appear with no frontend change.
@@ -50,11 +50,18 @@ project = await project_service.create(...)
 await usage_service.update_usage(org_id, FeatureKey.MAX_PROJECTS, 1)
 ```
 
-That's all it takes to meter a feature against the plan limit, reset each billing period.
+When a project is deleted, take it off the count so its place is free again:
+
+```python
+await project_service.delete(...)
+await usage_service.update_usage(org_id, FeatureKey.MAX_PROJECTS, -1)
+```
+
+A quota needs no delete step: its count starts again at 0 each billing month.
 
 ## 4. (Optional) Let credits top it up
 
-Today only AI tokens fall back to the [credit balance](../features/ai-billing.md). To let credits extend another feature, mirror what `AiUsageBillingService` does: when the per-period limit is exhausted, check and debit the org's credit balance before blocking the action.
+Today only AI tokens fall back to the [credit balance](../features/ai-billing.md). To let credits extend another feature, mirror what `AiUsageBillingService` does: when the monthly limit is used up, check and debit the org's credit balance before blocking the action.
 
 Two caveats, since the credit system is currently AI-token-specific:
 

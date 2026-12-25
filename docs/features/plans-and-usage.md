@@ -1,16 +1,24 @@
 ---
-description: "FastSvelte usage metering and plan limits: define per-feature quotas in plans, meter usage per billing period, and enforce limits from one generic FeatureKey system."
+description: "FastSvelte usage metering and plan limits: define per-feature limits in plans, count usage per billing month or in total, and enforce them from one generic FeatureKey system."
 keywords: "fastsvelte usage limits, plan features, quotas, metering, featurekey, usage tracking, per-feature limits, saas quotas"
 ---
 
 # Plans & Usage
 
-FastSvelte meters usage and enforces per-feature limits through one generic system. The same engine powers the note quota and the AI token allotment, and you can extend it to anything.
+FastSvelte meters usage and enforces per-feature limits through one generic system. The same engine powers the note limit and the AI token allotment, and you can extend it to anything.
 
 ## How it works
 
-- **Plans declare features once.** `PlanFeatures` in `backend/app/model/plan_model.py` is the single definition of what a plan's `features` JSON may contain. Each field is one feature and carries a default, a display label, and a kind: `"quota"` for a numeric per-period limit, `"flag"` for a boolean toggle. The kit ships `max_notes` and `token_limit` as quotas and `enable_ai` as a flag. Validation, enforcement and the billing page rows all derive from this model.
-- **Usage is metered per billing period.** `OrganizationUsageService` tracks each org's consumption per `FeatureKey` against the plan's limit, scoped to the current subscription period; it resets when the period rolls over.
+- **Plans declare features once.** `PlanFeatures` in `backend/app/model/plan_model.py` defines what a plan's `features` JSON may contain. Each field has a default, a label and a kind:
+
+| Kind | Limits | Count | Shipped example |
+|---|---|---|---|
+| `quota` | how much per billing month | starts again at 0 each month | `token_limit` |
+| `total` | how many an organization can have | never resets: +1 on create, −1 on delete | `max_notes` |
+| `flag` | on or off | none | `enable_ai` |
+
+Validation, enforcement and the billing page all derive from this model.
+
 - **Limits are enforced.** Call `check_quota_for(...)` before an action and `update_usage(...)` after:
 
 ```python
@@ -22,7 +30,7 @@ await usage_service.update_usage(org_id, FeatureKey.MAX_NOTES, 1)
 
 The note demo does exactly this on create and delete.
 
-**Flags are enforced where the feature is served.** A quota is checked by the generic engine; a flag is checked by the endpoint that provides the feature. `enable_ai` gates the copilot endpoints with a `FEATURE_DISABLED` error, distinct from `QUOTA_EXCEEDED` so your frontend can tell "upgrade your plan" apart from "you ran out this period".
+**Flags are enforced where the feature is served.** A quota or a total is checked by the generic engine; a flag is checked by the endpoint that provides the feature. `enable_ai` gates the copilot endpoints with a `FEATURE_DISABLED` error, distinct from `QUOTA_EXCEEDED` so your frontend can tell "upgrade your plan" apart from "you ran out this period".
 
 ## Configuring limits
 
