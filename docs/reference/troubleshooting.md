@@ -252,17 +252,7 @@ docker compose up db -d
 Access to fetch blocked by CORS policy
 ```
 
-**Solution:** Check CORS configuration in backend:
-
-```python
-# app/config/settings.py
-@property
-def cors_origins(self) -> list[str]:
-    return {
-        "dev": ["http://localhost:5173", "http://localhost:4173"],
-        # ... other environments
-    }.get(self.environment, [])
-```
+**Solution:** The API accepts the origin of `FS_BASE_WEB_URL` (and, in `dev`, ports 5173 and 4173). Check that `FS_BASE_WEB_URL` matches the address in your browser's bar, scheme and port included, and that `FS_ENVIRONMENT=dev` is set locally. For any other origin, add it to `FS_CORS_ORIGINS`. See [Configuration](configuration.md#environment).
 
 **Authentication not persisting**
 

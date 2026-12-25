@@ -59,15 +59,12 @@ The org must already have a Stripe customer (complete subscription billing setup
 
 ## Model pricing
 
-USD cost per call is computed from the `model_price` table (seeded by migrations `006_model_price.sql` + `008_more_model_prices.sql`), which ships current OpenAI GPT-4.1 and GPT-5 series pricing (standard tier, per 1M tokens). A sample:
+USD cost per call is computed from the `model_price` table (seeded by migrations `006_model_price.sql`, `008_more_model_prices.sql` and `012_gpt6_model_prices.sql`, OpenAI standard tier, per 1M tokens). Rows for models OpenAI has since retired stay, so past usage keeps its cost. The current ones:
 
 | Provider | Model | Input / 1M | Output / 1M |
 |----------|-------|-----------|-------------|
-| openai | gpt-5-mini *(default)* | $0.25 | $2.00 |
-| openai | gpt-5 | $1.25 | $10.00 |
-| openai | gpt-5-nano | $0.05 | $0.40 |
-| openai | gpt-4.1-mini | $0.40 | $1.60 |
-| openai | gpt-4o-mini | $0.15 | $0.60 |
+| openai | gpt-6.1-terra *(default)* | $1.00 | $5.00 |
+| openai | gpt-6-luna | $0.10 | $0.50 |
 
 …plus `gpt-5.1`, `gpt-5.2`, `gpt-4.1`, `gpt-4o`, and the `-pro` variants. `LlmPricingService.compute_cost_usd` looks up the price (cached) and multiplies by input/output tokens.
 

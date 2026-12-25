@@ -61,11 +61,13 @@ AI usage is **hard-capped by default**: when an organization exhausts its allotm
 
 ## CORS & email verification
 
-Allowed origins are configured per environment in `backend/app/config/settings.py` and tighten in production. Accounts must verify their email before they can log in.
+The API accepts browser requests only from your frontend's origin (`FS_BASE_WEB_URL`) and any you list in `FS_CORS_ORIGINS`; localhost is allowed only in `dev`. See [Configuration](../reference/configuration.md#environment).
+
+Accounts must verify their email before they can log in. Resending the verification email gives the same answer for every address, so it can't be used to find out who has an account.
 
 ## Rate limiting
 
-The abuse-prone public endpoints are rate limited per client IP, so one source can't hammer them:
+The abuse-prone public endpoints are rate limited per client IP, so one source can't hammer them. AI calls are limited per signed-in user instead:
 
 | Endpoint | Limit |
 |----------|-------|
@@ -73,6 +75,7 @@ The abuse-prone public endpoints are rate limited per client IP, so one source c
 | `POST /auth/signup`, `POST /auth/signup-org` | 3 / hour |
 | `POST /password/forgot` | 3 / hour |
 | `POST /auth/resend-verification` | 10 / min |
+| AI calls (`/notes/{id}/copilot/*`) | 10 / min per user (`FS_AI_RATE_LIMIT`) |
 
 The priority is the endpoints that **send email to a user-supplied address** (signup, forgot-password, resend-verification): left open they let an attacker burn your email spend and sender reputation regardless of how much traffic you have. Login is capped against credential stuffing. A breach returns the standard `ErrorResponse` with a `Retry-After` header.
 
@@ -97,14 +100,24 @@ Async Redis needs the `coredis` package (`uv add coredis`).
 
 ### Behind a proxy
 
-The limiter reads the client IP from `X-Forwarded-For`, which hosting platforms set for you. If you'd rather rate limit at the edge, a reverse proxy like nginx can do it too. See its [`limit_req` docs](https://nginx.org/en/docs/http/ngx_http_limit_req_module.html).
+Behind a proxy (your host's load balancer, nginx, Cloudflare) the API sees the proxy's address, so the limiter reads the caller's from `X-Forwarded-For`. Each proxy adds the address it received the request from to the **end** of that header, and the caller can write anything before it. So the limiter counts `FS_TRUSTED_PROXY_COUNT` entries from the end:
+
+| In front of the API | `FS_TRUSTED_PROXY_COUNT` |
+|---|---|
+| Your host's load balancer, or one nginx or Caddy | `1` (the default) |
+| Cloudflare's proxy in front of that | `2` |
+| Nothing: the API is reached directly | `0` |
+
+!!! warning
+    Set too high, the caller's made-up entries count again and the login limit can be skipped. Set too low, many visitors share one limit. If unsure, log `X-Forwarded-For` for one of your own requests: the count is the number of addresses after yours.
+
+If you'd rather rate limit at the edge, a reverse proxy like nginx can do it too. See its [`limit_req` docs](https://nginx.org/en/docs/http/ngx_http_limit_req_module.html).
 
 ### Deliberately left out
 
 Kept out to stay lean; add if your threat model calls for it:
 
 - **Per-account login limiting** (keying login on the target email, not just the IP) defends a distributed attack against one account. Worth adding once you have accounts worth attacking.
-- **The AI endpoint** is authenticated, so it's not a public abuse surface, and it's already hard-capped by the AI spend protection above. It gets no separate HTTP limit.
 - **Reset and verify token endpoints** rely on high-entropy tokens rather than a request limit.
 
 ## Dependencies

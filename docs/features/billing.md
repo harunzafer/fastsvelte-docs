@@ -78,7 +78,9 @@ Use Stripe [test cards](https://stripe.com/docs/testing) in sandbox (any future 
 In **Developers → Webhooks**, add an endpoint at `https://api.yourdomain.com/webhooks/stripe` subscribed to these events, and copy its signing secret to `FS_STRIPE_WEBHOOK_SECRET`:
 
 - `customer.subscription.created` / `updated` / `deleted`
-- `checkout.session.completed`: fulfills [AI credit-pack](ai-billing.md) purchases
+- `checkout.session.completed` and `checkout.session.async_payment_succeeded`: fulfill [AI credit-pack](ai-billing.md) purchases. The second one adds the credits for a slow payment method, such as bank debit, once the money arrives.
+
+In Stripe's billing settings, under failed payments for subscriptions, choose to **cancel** the subscription or **mark it unpaid** when all retries fail. Either one ends paid access (an unpaid subscription falls back to the free plan until the invoice is paid). Leaving it past due keeps paid access going for as long as it stays that way.
 
 Then switch to **Live mode**: recreate products with live pricing (free tier still $0), use live `sk_live_...` keys, update `/admin/plans` with the live Product IDs, configure the portal in live mode, and test a real upgrade.
 

@@ -9,7 +9,7 @@ Backend settings load from `backend/.env` with the `FS_` prefix ([Pydantic Setti
 
 - `FS_APP_NAME`: application name
 - `FS_MODE`: `b2c` or `b2b` (see [Multi-Tenancy](../features/multi-tenancy.md))
-- `FS_ENVIRONMENT`: `dev`, `beta`, or `prod`
+- `FS_ENVIRONMENT`: `dev`, `beta`, or `prod` (the default; set `dev` locally)
 - `FS_DB_URL` / `FS_DB_SCHEMA`: database connection
 - `FS_BASE_WEB_URL` / `FS_BASE_API_URL`: frontend and backend URLs
 - `FS_JWT_SECRET_KEY` / `FS_CRON_SECRET`: auto-generated secrets
@@ -19,12 +19,15 @@ See the `.env.example` in each directory (`backend/`, `frontend/`, `landing/`, `
 ## Environment
 
 ```bash
-FS_ENVIRONMENT="dev"        # dev | beta | prod; affects cookies, CORS, and defaults
+FS_ENVIRONMENT="dev"        # dev | beta | prod (the default); decides cookie security
 FS_BASE_WEB_URL="http://localhost:5173"
 FS_BASE_API_URL="http://localhost:8000"
+# FS_CORS_ORIGINS="https://acme.com,https://www.acme.com"   # optional extra origins
 ```
 
-CORS origins are derived per environment in `backend/app/config/settings.py` (`cors_origins`). Cookie security (`Secure`, `SameSite`) tightens automatically outside `dev`. See [Security](../features/security.md).
+Outside `dev`, session cookies are `Secure` (sent over HTTPS only) and `SameSite=strict`. When `FS_ENVIRONMENT` is unset the app runs as `prod` and logs a warning at startup, so a server never ends up with dev cookie settings by accident. Local development needs `dev`, which `.env.example` already sets.
+
+The API accepts browser requests from the origin of `FS_BASE_WEB_URL`, so a frontend on its own subdomain works without code changes. To allow more origins (a marketing site that posts to the API, for example), list them in `FS_CORS_ORIGINS`, comma-separated. In `dev` the local Vite ports are allowed too. See [Security](../features/security.md).
 
 ## Background jobs (cron)
 
@@ -37,11 +40,21 @@ FS_CRON_SESSION_RETENTION_DAYS=7
 
 ## Rate limiting
 
-Auth and email endpoints are rate limited out of the box (see [Security](../features/security.md#rate-limiting)). Each container is a single process, so the in-memory default is fine for one instance; point at a shared store if you run multiple instances so the limit holds across them:
+Auth and email endpoints are rate limited per client IP, and AI calls per user, out of the box (see [Security](../features/security.md#rate-limiting)). Each container is a single process, so the in-memory default is fine for one instance; point at a shared store if you run multiple instances so the limit holds across them:
 
 ```bash
 FS_RATE_LIMIT_STORAGE_URI="async+memory://"              # default; per-instance counters
 # FS_RATE_LIMIT_STORAGE_URI="async+redis://host:6379/0"  # shared across instances (needs coredis)
+FS_TRUSTED_PROXY_COUNT=1          # proxies in front of the API; see Security > Behind a proxy
+FS_AI_RATE_LIMIT="10/minute"      # AI calls per user, across all AI routes
+```
+
+## Request size
+
+Request bodies larger than this are refused with `413` before they are read into memory. Raise it if you add file uploads:
+
+```bash
+FS_MAX_REQUEST_BODY_BYTES=1048576   # 1 MB, the default
 ```
 
 ## Integrations

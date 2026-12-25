@@ -13,10 +13,10 @@ Configure the OpenAI key and model in `backend/.env`:
 
 ```bash
 FS_OPENAI_API_KEY="sk-proj-your-openai-api-key"
-FS_OPENAI_MODEL="gpt-5-mini"
+FS_OPENAI_MODEL="gpt-6.1-terra"
 ```
 
-`FS_OPENAI_MODEL` defaults to **`gpt-5-mini`**. The model name flows from settings into the client provider in `backend/app/config/container.py`:
+`FS_OPENAI_MODEL` defaults to **`gpt-6.1-terra`**. For a tenth of the cost, use `gpt-6-luna`; both are priced in the `model_price` table. Any model you switch to needs a row there too, or calls fail when they're billed. The model name flows from settings into the client provider in `backend/app/config/container.py`:
 
 ```python
 openai_client = providers.Singleton(
